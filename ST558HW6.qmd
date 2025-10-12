@@ -1,0 +1,317 @@
+---
+title: "ST558 Homework 6"
+format: html
+editor: visual
+---
+
+## **Task 1: Practice Questions**
+
+1.  **What is the purpose of the lapply() function? What is the equivalent purrr function?**
+
+-   lapply() is a base R function that allows you to easily apply a function to every element of a list.
+-   map() is the equivalent purrr function.
+
+2.  **Suppose we have a list called my_list. Each element of the list is a numeric data frame (all columns are numeric). We want use lapply() to run the code cor(numeric_matrix, method = "kendall") on each element of the list. Write code to do this below! (I’m really trying to ask you how you specify method = "kendall" when calling lapply())**
+
+```{r}
+#| eval: FALSE
+#| echo: TRUE
+lapply(x = my_list, FUN = cor, method = "kendall")
+```
+
+3.  **What are two advantages of using purrr functions instead of the BaseR apply family?**
+
+-   purr has more consistency in programming syntax, it is a nicer, cleaner version of the apply() family
+
+-   purr provides more functionality than apply() family
+
+4.  **What is a side-effect function?**
+
+-   A side-effect function doesn't try to change the data, it just tries to produce something or in other words, change the state of something. Examples of side-effect funcitons are: write_csv(), plot(), or print()
+
+5.  **Why can you name a variable sd in a function and not cause any issues with the sd function?**
+
+-   Due to lexical scoping. When you call a function, R creates a temporary environment in which to execute that function in. When you name a variable sd inside of that function, the variable temporarily hides the built-in sd function within your local environment. Once you are done with the function, the original sd function still exists.
+
+## **Task 2: Writing R Functions**
+
+**Write a basic getRMSE() function that does the following**
+
+-   takes in a vector of responses and a vector of predictions and outputs the RMSE.
+
+-   if a value is missing for the vector of responses (i.e. an NA is present), allow for additional arguments to the mean() function (elipses) that removes the NA values in the computation.
+
+```{r}
+
+getRMSE <- function(observed, predicted, ...) {
+  sqrt(mean((predicted - observed)^2, ...))
+}
+```
+
+**Create response values and predictions:**
+
+```{r}
+set.seed(10)
+n <- 100
+x <- runif(n)
+resp <- 3 + 10 * x + rnorm(n)
+pred <- predict(lm(resp~ x), data.frame(x))
+```
+
+**Test your getRMSE() function using this data.**
+
+```{r}
+RMSE_value <- getRMSE(resp, pred, na.rm=TRUE)
+print(RMSE_value)
+```
+
+**Repeat test after manually replacing two of the response values with missing values (NA_real\_) (just assign two values to NA_real\_)**
+
+```{r}
+#print(resp)
+resp[c(2, 5)] <- NA_real_
+#print(resp)
+
+RMSE_value <- getRMSE(resp, pred, na.rm=TRUE)
+print(RMSE_value)
+```
+
+**Test your RMSE function with and without specifying the behavior to deal with missing values.**
+
+```{r}
+# specify NA behavior
+RMSE_value <- getRMSE(resp, pred, na.rm=TRUE)
+print(RMSE_value)
+```
+
+```{r}
+# don't specify NA behavior
+RMSE_value <- getRMSE(resp, pred)
+print(RMSE_value)
+```
+
+**Develop getMae() function:**
+
+```{r}
+
+getMAE <- function(observed, predicted, ...) {
+  mean(abs(predicted - observed), ...)
+}
+
+```
+
+**Generate data**
+
+```{r}
+set.seed(10)
+n <- 100
+x <- runif(n)
+resp <- 3 + 10 * x + rnorm(n)
+pred <- predict(lm(resp~ x), data.frame(x))
+```
+
+**Test getMAE() function using this data.**
+
+```{r}
+getMAE(resp, pred, na.rm = TRUE)
+```
+
+**Test your MAE function with and without specifying the behavior to deal with missing values.**
+
+```{r}
+# assign NA values
+resp[c(2, 5)] <- NA_real_
+```
+
+```{r}
+# specify NA behavior
+getMAE(resp, pred, na.rm = TRUE)
+```
+
+```{r}
+# don't specify NA behavior
+getMAE(resp, pred)
+```
+
+Create a wrapper function that can be used to get either or both metrics returned with a single function call. Do not rewrite your above two functions, call them inside the wrapper function (we would call the getRMSE() and getMAE() functions helper functions). When returning your values, give them appropriate names.
+
+```{r}
+
+GetMetricFunction <- function(observed, predicted, ...) {
+  RMSE_value <- getRMSE(observed, predicted, ...)
+  MAE_value  <- getMAE(observed, predicted, ...)
+  
+  return(c(RMSE = RMSE_value, MAE = MAE_value))
+}
+
+```
+
+-   check that two numeric (atomic) vectors have been passed (consider is.vector(), is.atomic(), and is.numeric()). If not, the function should stop and print an informative message
+-   return both metrics by default and include names. The behavior should be able to be changed using a character string of metrics to find.
+
+```{r}
+
+
+GetMetricFunction <- function(observed, predicted, metric = "both", ...) {
+  # Check observed vector
+  if (!(is.vector(observed) && is.atomic(observed) && is.numeric(observed))) {
+    stop("Error: 'observed' must be a numeric (atomic) vector.")
+  }
+  
+  # Check predicted vector
+  if (!(is.vector(predicted) && is.atomic(predicted) && is.numeric(predicted))) {
+    stop("Error: 'predicted' must be a numeric (atomic) vector.")
+  }
+  
+  # Compute values
+  RMSE_value <- getRMSE(observed, predicted, ...)
+  MAE_value  <- getMAE(observed, predicted, ...)
+  
+  # Return based on user input
+  if (metric == "RMSE") {
+    return(c(RMSE = RMSE_value))
+  } else if (metric == "MAE") {
+    return(c(MAE = MAE_value))
+  } else if (metric == "both") {
+    return(c(RMSE = RMSE_value, MAE = MAE_value))
+  } else {
+    stop("Error: 'metric' must be one of 'RMSE', 'MAE', or 'both'.")
+  }
+}
+
+```
+
+**Generate data**
+
+```{r}
+set.seed(10)
+n <- 100
+x <- runif(n)
+resp <- 3 + 10 * x + rnorm(n)
+pred <- predict(lm(resp~ x), data.frame(x))
+```
+
+**Run function**
+
+```{r}
+GetMetricFunction(resp, pred, metric = "RMSE", na.rm = TRUE)
+```
+
+**Test your new function using this data.** - Call it once asking for each metric individually and once specifying both metrics.
+
+```{r}
+GetMetricFunction(resp, pred, metric = "RMSE", na.rm = TRUE)
+GetMetricFunction(resp, pred, metric = "MAE", na.rm = TRUE)
+GetMetricFunction(resp, pred, metric = "both", na.rm = TRUE)
+```
+
+**Repeat with replacing two of the response values with missing values (NA_real\_).**
+
+```{r}
+# assign NA values
+resp[c(5, 10)] <- NA_real_
+
+GetMetricFunction(resp, pred, metric = "RMSE", na.rm = TRUE)
+GetMetricFunction(resp, pred, metric = "MAE", na.rm = TRUE)
+GetMetricFunction(resp, pred, metric = "both", na.rm = TRUE)
+```
+
+**Test your function by passing it incorrect data (i.e. a data frame or something else instead of vectors)**
+
+```{r}
+#| error: true
+  
+# assign a string
+resp[c(5, 10)] <- "not a number"
+#print(resp)
+
+GetMetricFunction(resp, pred, metric = "RMSE", na.rm = TRUE)
+GetMetricFunction(resp, pred, metric = "MAE", na.rm = TRUE)
+GetMetricFunction(resp, pred, metric = "both", na.rm = TRUE)
+```
+
+## **Task 3: Practice with Purrr**
+
+```{r}
+lm_fit1 <- lm(Sepal.Length~ Sepal.Width + Species, data = iris)
+```
+
+-   Pull out the coefficients list element using \$, coef(), and the pluck() function from purrr.
+```{r}
+lm_fit1$coefficients
+lm_fit1$coef
+
+library(purrr)
+pluck(lm_fit1, "coefficients")
+
+```
+
+Fit a number of different models with the code below!
+```{r}
+lm_fit2 <- lm(Sepal.Length~ Sepal.Width, data = iris)
+lm_fit3 <- lm(Sepal.Length~ Petal.Width + Sepal.Width + Species, data = iris)
+lm_fit4 <- lm(Sepal.Length~ Petal.Width + Petal.Length + Sepal.Width + Species,
+data = iris)
+
+fits <- list(lm_fit1, lm_fit2, lm_fit3, lm_fit4)
+```
+
+Use the purrr::map() function to pull out the coefficients of each model fit from the fits object (using pluck!).
+
+```{r}
+
+map(fits, pluck, "coefficients")
+```
+
+```{r}
+
+map(fits, confint)
+```
+
+Create histograms. Then use the walk()
+function with hist to create plots.
+```{r}
+par(mfrow = c(2, 2))
+
+fits |> 
+  walk(~ hist(residuals(.x)))
+
+
+
+```
+Add labels
+
+```{r}
+# get resids from each model
+resids_list <- map(fits, "residuals")
+
+# add names
+resids_list <- set_names(resids_list, c("Fit1", "Fit2", "Fit3", "Fit4"))
+
+# check names
+names(resids_list)
+
+
+
+# walk through each list element and plot
+```
+
+On the result that
+has names, use iwalk() with an anonymous function that calls hist() and assigns the names appropriately.
+```{r}
+#| results: "hide"
+par(mfrow = c(2, 2))
+imap(resids_list, ~ hist(.x,
+                         main = paste(.y, "Residuals"),
+                         xlab = "Residuals"))
+
+
+
+
+par(mfrow = c(2, 2))
+iwalk(resids_list, \(x, name) {
+  hist(x,
+       main  = paste(name, "Residuals"),
+       xlab  = "Residuals")
+})
+```
